@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>개구리 점프</title>
+
+<style>
+body{
+    margin:0;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+    background:linear-gradient(#87CEEB, #bdf0ff);
+    font-family:sans-serif;
+    touch-action: manipulation;
+}
+
+#game{
+    width:95vw;
+    max-width:800px;
+    height:300px;
+    border:4px solid #333;
+    background:linear-gradient(#7CFC00, #4CAF50);
+    position:relative;
+    overflow:hidden;
+    border-radius:12px;
+}
+
+/* HUD */
+#hud{
+    position:absolute;
+    top:10px;
+    left:10px;
+    display:flex;
+    flex-direction:column;
+    font-weight:bold;
+    gap:5px;
+}
+
+/* 개구리 */
+#frog{
+    width:55px;
+    height:45px;
+    background:radial-gradient(circle at 30% 30%, #7CFF7C, #1b8f2f);
+    border-radius:50%;
+    position:absolute;
+    bottom:20px;
+    left:100px;
+}
+
+/* 장애물 */
+#obstacle{
+    width:35px;
+    height:70px;
+    background:linear-gradient(#8B5A2B, #5C3317);
+    position:absolute;
+    bottom:20px;
+    right:-50px;
+}
+
+/* 코인 */
+#coin{
+    width:20px;
+    height:20px;
+    background:gold;
+    border-radius:50%;
+    position:absolute;
+    bottom:80px;
+    right:-60px;
+}
+
+/* 버튼 */
+#shopBtn{
+    position:absolute;
+    top:10px;
+    right:10px;
+    padding:6px 10px;
+}
+
+#restartBtn{
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    padding:10px 15px;
+    display:none;
+}
+
+/* 상점 */
+#shopModal{
+    position:fixed;
+    top:0;
+    left:0;
+    width:100%;
+    height:100%;
+    background:rgba(0,0,0,0.6);
+    display:none;
+    justify-content:center;
+    align-items:center;
+}
+
+#shopBox{
+    background:white;
+    padding:20px;
+    border-radius:10px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="game">
+
+    <div id="hud">
+        <div id="score">점수: 0</div>
+        <div id="coins">코인: 0</div>
+        <div id="high">최고점수: 0</div>
+    </div>
+
+    <button id="shopBtn" onclick="toggleShop()">🛒 상점</button>
+    <button id="restartBtn" onclick="restart()">다시 시작</button>
+
+    <div id="frog"></div>
+    <div id="obstacle"></div>
+    <div id="coin"></div>
+
+</div>
+
+<!-- 상점 -->
+<div id="shopModal">
+    <div id="shopBox">
+        <h3>상점</h3>
+        <button onclick="buyJump()">점프 업 (10)</button>
+        <button onclick="buySlow()">속도 감소 (15)</button>
+        <button onclick="buySkin()">스킨 (20)</button>
+        <br><br>
+        <button onclick="toggleShop()">닫기</button>
+    </div>
+</div>
+
+<!-- 사운드 -->
+<audio id="jumpSound" src="https://actions.google.com/sounds/v1/cartoon/pop.ogg"></audio>
+
+<script>
+const frog = document.getElementById("frog");
+const obstacle = document.getElementById("obstacle");
+const coinEl = document.getElementById("coin");
+
+const scoreText = document.getElementById("score");
+const coinText = document.getElementById("coins");
+const highText = document.getElementById("high");
+
+const shopModal = document.getElementById("shopModal");
+const jumpSound = document.getElementById("jumpSound");
+const restartBtn = document.getElementById("restartBtn");
+
+let score = 0;
+let coins = 0;
+
+let obstacleX = 800;
+let coinX = 900;
+let speed = 4;
+
+let jumping = false;
+let gameOver = false;
+let paused = false;
+
+let jumpPower = 160;
+
+/* 🔥 저장 로딩 */
+function loadUpgrades(){
+    const jp = localStorage.getItem("jumpPower");
+    const sp = localStorage.getItem("speed");
+    const sk = localStorage.getItem("skin");
+
+    if (jp) jumpPower = Number(jp);
+    if (sp) speed = Number(sp);
+    if (sk) frog.style.background = sk;
+}
+
+/* 🔥 저장 */
+function saveUpgrades(){
+    localStorage.setItem("jumpPower", jumpPower);
+    localStorage.setItem("speed", speed);
+    localStorage.setItem("skin", frog.style.background);
+}
+
+/* 최고점수 */
+let highScore = localStorage.getItem("high") || 0;
+highText.textContent = "최고점수: " + highScore;
+
+/* 시작 로드 */
+loadUpgrades();
+
+/* 상점 */
+function toggleShop(){
+    paused = !paused;
+    shopModal.style.display = paused ? "flex" : "none";
+}
+
+/* 점프 */
+function jump(){
+    if (jumping || gameOver || paused) return;
+
+    jumpSound.currentTime = 0;
+    jumpSound.play();
+
+    jumping = true;
+    let h = 20;
+
+    let up = setInterval(() => {
+        if (h >= jumpPower){
+            clearInterval(up);
+
+            let down = setInterval(() => {
+                if (h <= 20){
+                    clearInterval(down);
+                    jumping = false;
+                } else {
+                    h -= 8;
+                    frog.style.bottom = h + "px";
+                }
+            },15);
+
+        } else {
+            h += 8;
+            frog.style.bottom = h + "px";
+        }
+    },15);
+}
+
+/* 입력 */
+document.addEventListener("keydown", e => {
+    if (e.code === "Space") jump();
+});
+document.addEventListener("touchstart", jump);
+
+/* 상점 */
+function buyJump(){
+    if (coins >= 10){
+        coins -= 10;
+        jumpPower += 20;
+        coinText.textContent = "코인: " + coins;
+        saveUpgrades();
+    }
+}
+
+function buySlow(){
+    if (coins >= 15){
+        coins -= 15;
+        speed = Math.max(2, speed - 1);
+        coinText.textContent = "코인: " + coins;
+        saveUpgrades();
+    }
+}
+
+function buySkin(){
+    if (coins >= 20){
+        coins -= 20;
+        const c=["green","blue","purple","orange"];
+        frog.style.background = c[Math.random()*c.length|0];
+        coinText.textContent = "코인: " + coins;
+        saveUpgrades();
+    }
+}
+
+/* 재시작 */
+function restart(){
+    score = 0;
+    obstacleX = 800;
+    coinX = 900;
+
+    gameOver = false;
+    jumping = false;
+
+    frog.style.bottom = "20px";
+
+    scoreText.textContent = "점수: 0";
+
+    restartBtn.style.display = "none";
+
+    loop();
+}
+
+/* 루프 */
+function loop(){
+    if (gameOver) return;
+
+    if (!paused){
+
+        obstacleX -= speed;
+        coinX -= speed;
+
+        if (obstacleX < -50){
+            obstacleX = 800;
+            score++;
+            scoreText.textContent = "점수: " + score;
+
+            if (score > highScore){
+                highScore = score;
+                localStorage.setItem("high", highScore);
+                highText.textContent = "최고점수: " + highScore;
+            }
+        }
+
+        if (coinX < -50){
+            coinX = 900 + Math.random()*300;
+            coinEl.style.bottom = (50 + Math.random()*120) + "px";
+        }
+
+        obstacle.style.left = obstacleX + "px";
+        coinEl.style.left = coinX + "px";
+
+        let fb = parseInt(getComputedStyle(frog).bottom);
+
+        if (obstacleX > 90 && obstacleX < 150 && fb < 70){
+            gameOver = true;
+            restartBtn.style.display = "block";
+        }
+
+        if (coinX > 90 && coinX < 140 && fb < 100){
+            coins++;
+            coinText.textContent = "코인: " + coins;
+            coinX = 1000;
+        }
+    }
+
+    requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
